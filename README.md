@@ -53,6 +53,7 @@ This shows up in practice as: the client can `ping` the DC fine, but can't join 
 - [scripts/](scripts/) — an example PowerShell baseline script for OUs, groups, password policy and DNS settings. Treat it as a starting point to read and adapt, not something to run unmodified — see its own README for details.
 - [templates/](templates/) — blank templates for a case study, a decision record, a test matrix, or an incident write-up, if you want to document your own build the same way.
 - [docs/guide/Active-Directory-Deployment-Guide.pdf](docs/guide/Active-Directory-Deployment-Guide.pdf) — this same guide laid out as a sheet-by-sheet PDF, for offline reading or printing.
+- [docs/guide/Active-Directory-Field-Guide.pdf](docs/guide/Active-Directory-Field-Guide.pdf) — a longer, more detailed edition with network topology diagrams, a step-by-step diagnostic flow for domain join failures, and annotated screenshots of the relevant Rufus, ESXi, Windows Server and Microsoft Learn dialogs, each credited to its source.
 - [CHANGELOG.md](CHANGELOG.md) — what's changed in this guide over time.
 
 ## Scope
