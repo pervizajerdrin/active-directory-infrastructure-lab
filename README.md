@@ -2,7 +2,7 @@
 
 A Windows Server 2025 Active Directory lab built on VMware ESXi: DNS discovery, domain membership, and the hardware problems that showed up along the way.
 
-Erdrin Pervizaj · [LinkedIn](https://www.linkedin.com/in/erdrin-pervizaj/) · [dev.to](https://dev.to/erdrinpervizaj) · [YouTube](https://www.youtube.com/@Route-by-Erdrin)
+Erdrin Pervizaj · [LinkedIn](https://www.linkedin.com/in/erdrin-pervizaj/) · [dev.to](https://dev.to/erdrinpervizaj)
 
 Project ID: EP-INF-2026-001 · Series: Infrastructure Engineering
 
