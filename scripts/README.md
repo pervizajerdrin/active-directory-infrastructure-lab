@@ -1,16 +1,16 @@
 # Proposed AD baseline script
 
-`setup-ad.ps1` in this folder is **reconstructed from the guide's Appendix A**, not copied from a working source file. The guide itself states the script was packed into an ISO and attached to DC01's virtual DVD drive, but **never executed** — the lab ended before it ran. There is no original `.ps1` file, transcript output, or log (`C:\CORP-AD-setup.log`) to verify against.
+I didn't copy `setup-ad.ps1` from a working source file — I rebuilt it from the guide's Appendix A. The guide itself says the script was packed into an ISO and attached to DC01's virtual DVD drive but **never actually run**; the lab ended before it got that far. There's no original `.ps1`, no transcript, no log (`C:\CORP-AD-setup.log`) to check it against.
 
-## Why this is a reconstruction, not a transcription
+## Why it's a rebuild, not a copy-paste
 
-The script is printed in the PDF as a two-column layout (code on the left, inline comments on the right), which is how it reads cleanly on the page. Extracting that layout as plain text interleaves the two columns, because the extraction tool reads left-to-right across the full page width rather than following the intended column order. For example, a line meant to read:
+In the PDF, the script is laid out in two columns — code on the left, comments on the right — which reads fine on the page but turns into a mess when you pull text out of it, because the extraction just reads left to right across the whole page width, ignoring the columns. So a line that's meant to be:
 
 ```powershell
 $domainDN = $domain.DistinguishedName   # DC=corp,DC=local
 ```
 
-extracts as the code and comment on separate, misaligned lines. The underlying PowerShell logic is unambiguous to read and reconstruct correctly by hand, and I have done that below — but **treat this file as a careful reconstruction, not a byte-for-byte transcription of a tested original.**
+comes out as the code and the comment on two separate, misaligned lines. None of that is ambiguous once you know what the code is supposed to do, so I put it back together by hand below. Still — this is a careful rebuild, not a byte-for-byte copy of something that was actually tested.
 
 ## Status: untested baseline
 

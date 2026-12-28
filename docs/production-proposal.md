@@ -1,6 +1,6 @@
 # Production proposal (not tested)
 
-Everything on this page is a proposal carried over from the guide's scope and open-items sections. None of it was built or tested in the lab this repository documents — it describes a possible path from a one-host, one-client lab to a design that could support about 50 users. Treat every figure here as a planning estimate, not a measured result.
+None of this was built. This page is what a path from the one-host, one-client lab to something that could actually support ~50 people might look like, carried over from the guide's open items. Treat every number here as a rough estimate, not something I measured.
 
 ## Proposed design for ~50 users
 
@@ -30,9 +30,9 @@ This is a sequencing estimate based on the open items carried over from the lab,
 5. Migrate from evaluation to licensed Windows Server per Microsoft's documented path (add licensed DC → transfer FSMO roles → decommission evaluation DC).
 6. Cut over DNS and DHCP ranges, re-point clients, decommission the lab's flat addressing scheme.
 
-No duration estimates are given for these steps — the lab provides no basis for estimating them, and inventing figures here would misrepresent the source material.
+I'm not putting timeframes on these steps. I have nothing from the lab to base them on, and guessing would just make this look more finished than it is.
 
-## What this proposal does not cover
+## What's missing from this
 
 - VLAN design details, firewall rules, or a specific IP addressing plan beyond what is noted above.
 - A tested disaster-recovery runbook (see the backup plan above — it names a tool, not a tested procedure).

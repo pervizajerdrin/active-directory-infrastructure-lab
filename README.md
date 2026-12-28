@@ -1,31 +1,32 @@
 # Active Directory Infrastructure Lab
 
-Windows Server 2025 Active Directory lab on VMware ESXi, covering DNS discovery, domain membership and hardware troubleshooting.
+A Windows Server 2025 Active Directory lab built on VMware ESXi: DNS discovery, domain membership, and the hardware problems that showed up along the way.
 
-Erdrin Pervizaj — [LinkedIn](https://www.linkedin.com/in/erdrin-pervizaj/) · [dev.to](https://dev.to/erdrinpervizaj) · [YouTube](https://www.youtube.com/@Route-by-Erdrin)
+Erdrin Pervizaj · [LinkedIn](https://www.linkedin.com/in/erdrin-pervizaj/) · [dev.to](https://dev.to/erdrinpervizaj) · [YouTube](https://www.youtube.com/@Route-by-Erdrin)
 
 Project ID: EP-INF-2026-001 · Series: Infrastructure Engineering
 
-## The question
+## The question I was actually trying to answer
 
-A Windows 11 Pro laptop could ping its domain controller, DC01, in 1–2 ms. Reachability was never in doubt. But a ping only confirms that an IP address answers — it says nothing about whether the client can *discover* a domain by name. Joining a domain, and operations like the Add Roles wizard's server selection step, depend on a different lookup: a DNS query for the domain's `_ldap._tcp.dc._msdcs` service (SRV) record.
+My Windows 11 laptop could ping its domain controller, DC01, no problem — 1 to 2 ms, every time. So why couldn't it find the domain?
 
-**Why could the laptop ping DC01 but still fail to find `corp.local`?**
+Those sound like the same thing but they're not. A ping just confirms an IP address answers back. It tells you nothing about whether the client can look up a domain by name. Joining a domain (and a few other things, like the Add Roles wizard's server selection step) needs a different kind of lookup: a DNS query for the domain's `_ldap._tcp.dc._msdcs` SRV record. If that query goes nowhere, it doesn't matter that the two machines can reach each other fine over IP.
 
-Because the laptop's DNS server was still the router, not DC01. A ping to a known IP address does not need DNS at all. Finding a domain controller by domain name does. As long as the client queried the router for DNS, it had no way to resolve the SRV record that names DC01, even though the two machines could reach each other over IP the whole time.
+That's exactly what was happening. The laptop's DNS server was still set to the router, not to DC01. Pinging an address doesn't touch DNS at all — you're just hitting the IP directly. Finding a domain controller by name does, and as long as the client asked the router for DNS answers, there was no way for it to resolve DC01's SRV record.
 
-## The DNS finding
+## Two separate problems, not one
 
-Two separate address problems showed up during the build, and it's worth keeping them apart:
+It's easy to lump these together since they both look like "DNS is broken," but they happened on different machines for different reasons:
 
-1. **Server-side:** immediately after promoting DC01 as a domain controller, the static address I had configured (`192.168.1.11`) didn't take. `ipconfig` reported an APIPA address, `169.254.212.58`, instead. Reapplying the same IPv4 settings a second time fixed it — see [docs/troubleshooting.md](docs/troubleshooting.md) for the before/after evidence.
-2. **Client-side:** with DC01 correctly addressed, the laptop still couldn't locate the domain while its DNS server pointed at the router. Pointing the client's DNS at `192.168.1.11` (DC01) resolved it.
+**On the server.** Right after promoting DC01, the static address I'd configured (`192.168.1.11`) didn't actually take. `ipconfig` came back with an APIPA address instead, `169.254.212.58`. Reapplying the exact same IPv4 settings a second time fixed it — no idea why the first save didn't stick. Before/after evidence is in [docs/troubleshooting.md](docs/troubleshooting.md).
+
+**On the client.** Once DC01 had the right address, the laptop still couldn't find the domain, because its DNS was pointed at the router. Repointing it at `192.168.1.11` fixed that one.
 
 ## The fix
 
-On the Windows 11 client: `ncpa.cpl` → Ethernet → IPv4 → set the preferred DNS server to `192.168.1.11`, leave IPv4 addressing on DHCP, untick IPv6, and disable Wi-Fi so the router's DNS can't be used as a fallback. Only after that change did name-based discovery work.
+On the client: `ncpa.cpl` → Ethernet → IPv4, set the preferred DNS server to `192.168.1.11`, leave the IP itself on DHCP, untick IPv6, and turn off Wi-Fi so the router's DNS can't sneak back in as a fallback. Name-based discovery only started working after that.
 
-## What proved the join worked
+## What actually proved the join worked
 
 | Check | Command | Result |
 |---|---|---|
@@ -36,7 +37,7 @@ On the Windows 11 client: `ncpa.cpl` → Ethernet → IPv4 → set the preferred
 | Domain join | `sysdm.cpl` → join `corp.local` | `PartOfDomain = True` |
 | Domain leave | `sysdm.cpl` → join `WORKGROUP` | Back in `WORKGROUP` |
 
-The join and unjoin were each tested once, with one client. At the last recorded check, the client's DNS setting still pointed at `192.168.1.11` after leaving the domain — restoring automatic DNS was left outstanding (see [Open items](docs/deployment.md#open-items)).
+I only ran the join and unjoin once, with one client, so treat this as "it works" rather than "it's reliable." And one loose end: after leaving the domain, the client's DNS was still pointing at `192.168.1.11`. I never got around to setting it back to automatic — it's on the [open items list](docs/deployment.md#open-items).
 
 ## Lab topology
 
@@ -56,9 +57,9 @@ flowchart TB
     Client <--> |"DHCP"| Router
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the full hardware, firmware and network diagrams, and [docs/validation.md](docs/validation.md) for every test run against this lab, including the two still-open cases.
+Full hardware, firmware and network diagrams are in [docs/architecture.md](docs/architecture.md). Every test I ran against this lab, including the two cases I never closed out, is in [docs/validation.md](docs/validation.md).
 
-## Results summary
+## Where things stood when I stopped
 
 | Component | Result |
 |---|---|
@@ -68,26 +69,26 @@ See [docs/architecture.md](docs/architecture.md) for the full hardware, firmware
 | DC01 static IP 192.168.1.11 | Configured, verified (after a second apply) |
 | Laptop domain join / unjoin | Tested successfully, once |
 | OU structure (`CORP` / `Admins` / `Users`), admin account | Created |
-| Proposed AD baseline script (Appendix A) | Prepared, attached to DC01 — **not yet executed** |
-| Group Policies (app & web restrictions) | Planned only |
-| Hardware: fan 5 degraded, one PSU unpowered | Fan replacement and second power input pending |
+| Proposed AD baseline script (Appendix A) | Written, attached to DC01, **never actually run** |
+| Group Policies (app & web restrictions) | Planned only, nothing built |
+| Hardware: fan 5 degraded, one PSU unpowered | Fan replacement and second power input still pending |
 
-Replication, failover, backup recovery, and performance for 50 users were **not tested** — this was a single host, single controller, single client lab.
+What I didn't test at all: replication, failover, backup recovery, or anything close to real load. This was one host, one controller, one client — it answers the DNS question and nothing more ambitious than that.
 
-## Repository guide
+## What's in here
 
-- [docs/architecture.md](docs/architecture.md) — physical hardware, ESXi layout, DC01 configuration, and the trade-offs behind them.
-- [docs/deployment.md](docs/deployment.md) — the reproducible build sequence, with prerequisites, verification steps and rollback notes.
-- [docs/troubleshooting.md](docs/troubleshooting.md) — the server APIPA issue and the client DNS issue, kept separate, with the SRV-lookup-vs-direct-query comparison.
-- [docs/validation.md](docs/validation.md) — every test run: expected result, actual result, status, and evidence reference.
-- [docs/production-proposal.md](docs/production-proposal.md) — the proposed 50-person design (second controller, VLANs, backups, rollout). Labelled as proposal throughout — none of it was tested.
-- [docs/decisions/](docs/decisions/) — short decision records for the choices that mattered.
-- [docs/guide/](docs/guide/) — the original case study and deployment guide (PDF) this repository is built from.
-- [assets/](assets/) — sanitised screenshots referenced from the docs.
-- [scripts/](scripts/) — the proposed AD baseline script, reconstructed from the guide's appendix. Untested; do not run against a live system without review.
-- [templates/](templates/) — reusable Markdown templates for future case studies, decision records, test matrices and incident reports.
-- [CHANGELOG.md](CHANGELOG.md) — guide revisions and repository releases, kept separate.
+- [docs/architecture.md](docs/architecture.md) — the physical hardware, how ESXi is laid out, DC01's config, and why I made the choices I did.
+- [docs/deployment.md](docs/deployment.md) — the build sequence I actually followed, prerequisites, verification steps, and what to do if something breaks mid-way.
+- [docs/troubleshooting.md](docs/troubleshooting.md) — the server-side APIPA issue and the client-side DNS issue, kept apart, plus the SRV-lookup-vs-direct-query comparison.
+- [docs/validation.md](docs/validation.md) — every test, what I expected, what I actually got, and the evidence behind it.
+- [docs/production-proposal.md](docs/production-proposal.md) — what a real 50-person rollout might look like (second controller, VLANs, backups). This is a proposal, not something I built or tested.
+- [docs/decisions/](docs/decisions/) — short write-ups on the handful of choices that were worth explaining.
+- [docs/guide/](docs/guide/) — the original PDF case study this whole repo is based on.
+- [assets/](assets/) — the screenshots the docs actually reference.
+- [scripts/](scripts/) — the AD baseline script, rebuilt from the guide's appendix since it was never run in the lab. Read the caveats before using it anywhere.
+- [templates/](templates/) — blank templates for the next case study, decision record, test matrix or incident write-up.
+- [CHANGELOG.md](CHANGELOG.md) — guide revisions on one side, repo changes on the other.
 
-## Scope and limitations
+## What this does and doesn't show
 
-This was a single-host, single-controller, single-client lab built on evaluation software (60-day ESXi evaluation, 180-day Windows Server evaluation). It demonstrates that DNS-based domain discovery and domain join/leave work end to end on this hardware. It does not demonstrate replication, failover, sustained availability, backup recovery, or performance at any meaningful user count. Where the source material disagreed with itself or left a result unverified, that is flagged in place rather than resolved by assumption — see [docs/validation.md](docs/validation.md) and [docs/troubleshooting.md](docs/troubleshooting.md).
+This was a single host, single controller, single client, running on evaluation licences the whole way through. What it shows: DNS-based domain discovery and a domain join/leave cycle both work end to end on this hardware, once the DNS configuration is right. What it doesn't show: anything about replication, failover, staying up under load, recovering from a backup, or performance with a real number of users. Where something in the source material didn't add up or I never finished checking it, I left that as-is in [docs/validation.md](docs/validation.md) and [docs/troubleshooting.md](docs/troubleshooting.md) rather than smoothing it over.

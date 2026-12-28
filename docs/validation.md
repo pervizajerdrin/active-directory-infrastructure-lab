@@ -1,6 +1,6 @@
 # Validation
 
-Every test run against this lab, in the order it was performed. Evidence references point to the guide's captures (page numbers refer to [the PDF](guide/Active-Directory-Case-Study-and-Deployment-Guide.pdf)) or to files in [assets/](../assets/). Failed checks and their successful retests are kept as separate rows, not merged, so the record shows what actually happened.
+Every test I ran against this lab, in the order I ran them. Evidence points either to the guide's captures (page numbers are for [the PDF](guide/Active-Directory-Case-Study-and-Deployment-Guide.pdf)) or to files in [assets/](../assets/). Where something failed and I retested it later, both rows stay in — I didn't merge them, because the failure is part of what actually happened.
 
 | # | Test | Expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|---|
@@ -28,8 +28,10 @@ Every test run against this lab, in the order it was performed. Evidence referen
 | 19 | Replication, failover, backup recovery | Not run — single controller, single host | N/A | **Not tested** | Out of scope for this lab |
 | 20 | 50-user performance / capacity | Not run — one client used throughout | N/A | **Not tested** | Out of scope for this lab |
 
-## Reading this table
+## A couple of notes on reading this
 
-- A row marked **Fail** followed immediately by a `b` row marked **Pass (retest)** means the same check was repeated after a fix, not that the original failure was erased from the record.
-- Rows marked **Not tested** or **Open** are not failures — they are tests that were never run in this lab and should not be read as "passing by default" in any production use of this material.
-- The proposed directory script (row 17) is the single largest piece of untested work in this repository. See [scripts/README.md](../scripts/README.md) before using it anywhere.
+A `b` row right after a `Fail` row means I fixed it and tested again — not that I went back and erased the original failure. Both stay.
+
+**Not tested** and **Open** aren't the same as a pass, either. They just mean I never got to it, and nobody should assume it works just because it's in this repo.
+
+The biggest thing still untested here is row 17, the proposed directory script. Read [scripts/README.md](../scripts/README.md) before you touch it.
