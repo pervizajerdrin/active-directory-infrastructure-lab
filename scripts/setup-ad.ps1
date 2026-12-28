@@ -1,20 +1,18 @@
-# setup-ad.ps1 - CORP: proposed Active Directory baseline
-# Run on DC01 in an elevated PowerShell: d:\setup-ad.ps1
+# setup-ad.ps1 - LAB: example Active Directory baseline
+# Run on the domain controller in an elevated PowerShell: .\setup-ad.ps1
 # Repeat execution has not been tested.
 # Passwords are asked interactively and never stored in this file.
 #
-# RECONSTRUCTED from a two-column PDF layout (Appendix A of the case study guide).
-# This script was never executed in the original lab. Review before use.
-# See scripts/README.md for details on the reconstruction and its limitations.
+# Untested example script. Review before use. See scripts/README.md.
 
 $ErrorActionPreference = 'Stop'
 Import-Module ActiveDirectory
-Start-Transcript -Path 'C:\CORP-AD-setup.log' -Append | Out-Null
+Start-Transcript -Path 'C:\LAB-AD-setup.log' -Append | Out-Null
 
 $domain   = Get-ADDomain
-$domainDN = $domain.DistinguishedName   # DC=corp,DC=local
-$upn      = $domain.DNSRoot             # corp.local
-$root     = "OU=CORP,$domainDN"
+$domainDN = $domain.DistinguishedName   # e.g. DC=ad,DC=example,DC=com
+$upn      = $domain.DNSRoot             # e.g. ad.example.com
+$root     = "OU=LAB,$domainDN"
 
 function Step($text) { Write-Host "`n=== $text ===" -ForegroundColor Cyan }
 
@@ -37,30 +35,24 @@ function New-Group($name, $path, $desc) {
 # ---------------------------------------------------------------- 1. OU structure
 Step 'OU structure'
 
-$null      = New-OU 'CORP'            $domainDN 'Example Organization - all company objects'
-$ouAdmins  = New-OU 'Admins'           $root     'Privileged admin accounts (Domain Admins via SG-IT-Admins)'
-$ouUsers   = New-OU 'Users'            $root     'Staff user accounts'
-$ouStaffA  = New-OU 'SiteA'            $ouUsers  'Staff - Site A (main)'
-$ouStaffB  = New-OU 'SiteB'            $ouUsers  'Staff - Site B'
-$ouComp    = New-OU 'Computers'        $root     'Domain-joined workstations and laptops'
-$ouServers = New-OU 'Servers'          $root     'Member servers (not domain controllers)'
-$ouGroups  = New-OU 'Groups'           $root     'Security and distribution groups'
-$ouSvc     = New-OU 'Service Accounts' $root     'Accounts used by services/applications'
-$ouDisabled = New-OU 'Disabled'        $root     'Disabled users and computers awaiting deletion'
+$null      = New-OU 'LAB'             $domainDN 'Example lab - all lab objects'
+$ouAdmins  = New-OU 'Admins'          $root     'Privileged admin accounts (Domain Admins via SG-IT-Admins)'
+$ouUsers   = New-OU 'Users'           $root     'Example user accounts'
+$ouComp    = New-OU 'Computers'       $root     'Domain-joined workstations and laptops'
+$ouServers = New-OU 'Servers'         $root     'Member servers (not domain controllers)'
+$ouGroups  = New-OU 'Groups'          $root     'Security and distribution groups'
+$ouSvc     = New-OU 'Service Accounts' $root    'Accounts used by services/applications'
+$ouDisabled = New-OU 'Disabled'       $root     'Disabled users and computers awaiting deletion'
 
 # ---------------------------------------------------------------- 2. Groups
 Step 'Security groups'
 
-New-Group 'SG-IT-Admins'       $ouGroups 'IT administrators - member of Domain Admins'
-New-Group 'SG-Staff'           $ouGroups 'All staff - restricted by GPO (Chrome, Teams, Outlook, Microsoft 365 only)'
-New-Group 'SG-SiteA'           $ouGroups 'Staff located in Site A'
-New-Group 'SG-SiteB'           $ouGroups 'Staff located in Site B'
-New-Group 'SG-Web-Unrestricted' $ouGroups 'Exception group - not affected by web filtering GPO'
+New-Group 'SG-IT-Admins' $ouGroups 'IT administrators - member of Domain Admins'
+New-Group 'SG-Readers'   $ouGroups 'Example read-only access group, for practising permission delegation'
 
 if (-not (Get-ADGroupMember 'Domain Admins' | Where-Object Name -eq 'SG-IT-Admins')) {
     Add-ADGroupMember -Identity 'Domain Admins' -Members 'SG-IT-Admins'
 }
-Add-ADGroupMember -Identity 'SG-Staff' -Members 'SG-SiteA', 'SG-SiteB' -ErrorAction SilentlyContinue
 
 # ---------------------------------------------------------------- 3. Existing admin account
 Step 'Existing admin account'
@@ -69,7 +61,7 @@ $existing = Get-ADUser -Filter "SamAccountName -eq 'itadmin'" -ErrorAction Silen
 if ($existing) {
     if ($existing.DistinguishedName -notlike "*$ouAdmins") {
         Move-ADObject -Identity $existing -TargetPath $ouAdmins
-        Write-Host ' Moved test administrator -> CORP\Admins' -ForegroundColor Green
+        Write-Host ' Moved admin account -> LAB\Admins' -ForegroundColor Green
     }
     Add-ADGroupMember -Identity 'SG-IT-Admins' -Members 'itadmin' -ErrorAction SilentlyContinue
     Set-ADUser 'itadmin' -Description 'IT administrator (admin account)'
@@ -78,23 +70,22 @@ if ($existing) {
     Write-Host ' (no existing account named itadmin)'
 }
 
-# ---------------------------------------------------------------- 4. Staff / test accounts
-Step 'Staff and test accounts'
+# ---------------------------------------------------------------- 4. Example test accounts
+Step 'Example test accounts'
 
-$staffPwd = Read-Host 'Initial password for STAFF/test accounts (min. 12 chars; they must change it at first login)' -AsSecureString
+$testPwd = Read-Host 'Initial password for example test accounts (min. 12 chars; they must change it at first login)' -AsSecureString
 
 $users = @(
-    @{ Sam = 'it.user01';   Given = 'Example'; Surname = 'User';  OU = $ouStaffA; Groups = 'SG-SiteA'; Title = 'IT' },
-    @{ Sam = 'test.user1';  Given = 'Test';    Surname = 'User1'; OU = $ouStaffA; Groups = 'SG-SiteA'; Title = 'Test account' },
-    @{ Sam = 'test.user2';  Given = 'Test';    Surname = 'User2'; OU = $ouStaffB; Groups = 'SG-SiteB'; Title = 'Test account' }
+    @{ Sam = 'test.user1'; Given = 'Test'; Surname = 'User1'; Groups = 'SG-Readers' },
+    @{ Sam = 'test.user2'; Given = 'Test'; Surname = 'User2'; Groups = 'SG-Readers' }
 )
 
 foreach ($u in $users) {
     if (-not (Get-ADUser -Filter "SamAccountName -eq '$($u.Sam)'" -ErrorAction SilentlyContinue)) {
         New-ADUser -SamAccountName $u.Sam -UserPrincipalName "$($u.Sam)@$upn" `
             -Name "$($u.Given) $($u.Surname)" -GivenName $u.Given -Surname $u.Surname `
-            -DisplayName "$($u.Given) $($u.Surname)" -Title $u.Title -Company 'Example Organization' `
-            -Path $u.OU -AccountPassword $staffPwd -ChangePasswordAtLogon $true -Enabled $true
+            -DisplayName "$($u.Given) $($u.Surname)" -Title 'Test account' `
+            -Path $ouUsers -AccountPassword $testPwd -ChangePasswordAtLogon $true -Enabled $true
         Write-Host " + User $($u.Sam)" -ForegroundColor Green
     } else {
         Write-Host " = User $($u.Sam)"
@@ -174,5 +165,5 @@ Get-ADUser -SearchBase $root -Filter * -Properties MemberOf |
         @{ n = 'Groups'; e = { ($_.MemberOf | ForEach-Object { ($_ -split ',')[0] -replace 'CN=' }) -join ', ' } } |
     Format-Table -AutoSize
 
-Write-Host "`nDone. Log: C:\CORP-AD-setup.log" -ForegroundColor Green
+Write-Host "`nDone. Log: C:\LAB-AD-setup.log" -ForegroundColor Green
 Stop-Transcript | Out-Null

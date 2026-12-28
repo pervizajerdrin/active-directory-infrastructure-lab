@@ -1,16 +1,6 @@
 # Changelog
 
-This file distinguishes revisions to the source guide from releases of this repository. They are not the same thing: the guide can be revised without this repository changing, and this repository can change (reorganising docs, adding templates) without the underlying lab record changing.
-
-## Guide revisions
-
-| Date | Note |
-|---|---|
-| 2026-11-11 | Lab conducted; deployment notes, command log, hardware health record and monitoring log captured. |
-| 2026-12-27 | Case study and deployment guide produced from the lab records (PDF `CreationDate`/`ModDate`: 2026-12-27). |
-
-## Repository releases
-
 | Version | Date | Note |
 |---|---|---|
-| 0.1.0 | 2026-12-28 | Initial repository: README, architecture/deployment/troubleshooting/validation/production-proposal docs, four decision records, the reconstructed (untested) baseline script, reusable templates, and the source guide under `docs/guide/`. |
+| 0.2.0 | 2026-12-28 | Rewritten as a general-purpose deployment guide: generalised hardware and network details to fictional lab values, dropped business/pricing content, replaced real screenshots with diagrams, and reframed the docs around teaching the deployment rather than a specific case study. |
+| 0.1.0 | 2026-12-28 | Initial repository: README, architecture/deployment/troubleshooting/validation docs, four decision records, an example baseline script, reusable templates, and a source PDF under `docs/guide/`. |

@@ -1,37 +1,27 @@
 # Validation
 
-Every test I ran against this lab, in the order I ran them. Evidence points either to the guide's captures (page numbers are for [the PDF](guide/Active-Directory-Case-Study-and-Deployment-Guide.pdf)) or to files in [assets/](../assets/). Where something failed and I retested it later, both rows stay in — I didn't merge them, because the failure is part of what actually happened.
+A checklist for verifying your own build at each stage, plus notes on what each check actually proves — and what it doesn't. Run these in order; several depend on the step before having succeeded.
 
-| # | Test | Expected result | Actual result | Status | Evidence |
-|---|---|---|---|---|---|
-| 1 | POST / firmware check (F9 RBSU) | VT-x, VT-d, No-Execute Memory Protection enabled; two CPUs detected | 16 cores enabled with Hyper-Threading; two fault codes also reported (1615 power bay, iLO 4 self-test error) | Pass, with faults noted | Guide p.15–16; see [troubleshooting.md](troubleshooting.md) |
-| 2 | ESXi installation | Installer completes on the HP logical volume | Completed in ~10 minutes; CPU future-support warning acknowledged | Pass | Guide p.17–19 |
-| 3 | Datastore and media upload | VMFS6 datastore created; ISO uploaded | datastore1, 710.25 GB; Windows Server 2025 ISO (7.6 GB) uploaded in ~6 minutes | Pass | Guide p.20–21 |
-| 4 | DC01 VM creation | VM created with planned spec | 4 vCPU, 32,768 MB RAM, 150 GB thin-provisioned disk, EFI firmware | Pass | Guide p.22–24 |
-| 5 | Windows Server 2025 installation | Clean install completes | Completed; Desktop Experience, Standard Evaluation edition confirmed on the confirmation screen | Pass | Guide p.25–29 |
-| 6 | AD DS role install via GUI wizard | Role installs | **Wizard stalled twice at server selection** | **Fail** | See [troubleshooting.md](troubleshooting.md) — client DNS cause |
-| 6b | AD DS role install via PowerShell (retry) | `Install-WindowsFeature AD-Domain-Services -IncludeManagementTools` succeeds | `Success = True`, `Restart Needed = No`; AD DS, GPMC, AD DS/LDS tools, AD PowerShell module installed | Pass (retest) | Guide p.30–31 |
-| 7 | Domain controller promotion | New forest `corp.local` created, DNS and Global Catalog operational | Promotion completed; directory partitions, DNS zones and SYSVOL created; DC01 restarted | Pass | Guide p.32–37 |
-| 8 | Static IP configuration on DC01 | `192.168.1.11` applied after promotion | **First check returned APIPA address `169.254.212.58`** | **Fail** | [assets/ipconfig-apipa-before-fix.png](../assets/ipconfig-apipa-before-fix.png) |
-| 8b | Static IP re-application (retest) | `192.168.1.11` applied | `ipconfig` confirmed `192.168.1.11` / `255.255.255.0` | Pass (retest) | [assets/ipconfig-static-after-fix.png](../assets/ipconfig-static-after-fix.png) |
-| 9 | `ping 192.168.1.11` from the client | Reply | Replies in 1–2 ms | Pass | Guide p.38 |
-| 10 | `nslookup corp.local 192.168.1.11` | Resolves to DC01 | `192.168.1.11` | Pass | Guide p.38 |
-| 11 | `nslookup -type=srv _ldap._tcp.dc._msdcs.corp.local 192.168.1.11` | Returns DC01's LDAP SRV record | `dc01.corp.local`, port 389 | Pass | Guide p.38 |
-| 12 | `nltest /dsgetdc:corp.local` | Locates DC01 | `\\DC01`, `192.168.1.11` | Pass | Guide p.38 |
-| 13 | Domain join (client, with DNS still on the router) | Join succeeds | **Could not complete / server selection issue** (see test 6) | Fail | [troubleshooting.md](troubleshooting.md) |
-| 13b | Domain join (client, DNS set to DC01) | Join succeeds | `PartOfDomain = True` | Pass (retest) | Guide p.42 |
-| 14 | Domain leave (client) | Returns to `WORKGROUP` | Back in `WORKGROUP`, local account sign-in confirmed | Pass | Guide p.42 |
-| 15 | Client DNS reset to automatic after leaving the domain | DNS reverts to router / automatic | **Still pointed at `192.168.1.11` at the last recorded check** | **Open — not completed** | Guide p.42, p.47 |
-| 16 | OU and account creation (`CORP`, `Admins`, `Users`, `itadmin`) | Structure created in ADUC | Created; `itadmin` not yet moved to `CORP\Admins` or confirmed in `SG-IT-Admins` (left to the baseline script) | Pass (partial — see [scripts/](../scripts/)) | Guide p.40 |
-| 17 | Proposed AD baseline script (Appendix A) | Script applies the full baseline (groups, accounts, password policy, DNS, AD Recycle Bin) | **Never executed** — ISO attached to DC01's virtual DVD drive, script not run | **Untested** | Guide p.41, Appendix A |
-| 18 | Hardware sensor check after the fan incident | Fans and PSUs report healthy | Fan block 5 "Degraded"; PSU 1 without input; all temperatures within normal range | Open hardware issue, host otherwise stable | See [troubleshooting.md](troubleshooting.md) |
-| 19 | Replication, failover, backup recovery | Not run — single controller, single host | N/A | **Not tested** | Out of scope for this lab |
-| 20 | 50-user performance / capacity | Not run — one client used throughout | N/A | **Not tested** | Out of scope for this lab |
+| # | Check | How to run it | What a pass looks like | What it proves |
+|---|---|---|---|---|
+| 1 | Firmware/virtualisation support | Enter firmware setup, confirm VT-x/VT-d (or AMD-V/AMD-Vi) | Settings enabled, no unresolved hardware warnings | The host can run a hypervisor; any flagged hardware fault should be resolved first |
+| 2 | Hypervisor installed | Boot the host, browse to its management interface | Management UI loads over HTTPS | The hypervisor is running |
+| 3 | Datastore and media ready | Check available datastore space; confirm ISO uploaded | Enough free space for planned VMs; ISO present | You can create and boot VMs |
+| 4 | VM created to spec | Review VM settings in the hypervisor UI | vCPU, RAM, disk, firmware match your plan | The VM is configured correctly before OS install |
+| 5 | Guest OS installed | Complete Windows Setup | Sign-in screen reached | The base OS is installed and bootable |
+| 6 | AD DS role installed | `Install-WindowsFeature AD-Domain-Services -IncludeManagementTools` | `Success = True`, no restart required | The role and management tools are present |
+| 7 | Domain controller promoted | Run the promotion wizard | Wizard completes, server restarts into the new domain | A forest, domain, and DNS zone exist |
+| 8 | Static IP applied | `ipconfig` after setting a static address | Configured address shown, not an APIPA (`169.254.x.x`) address | The DC has a stable address other machines can rely on — see [troubleshooting.md](troubleshooting.md) if this fails on the first attempt |
+| 9 | Client can reach the DC over IP | `ping <dc-ip>` | Replies received | Basic IP connectivity — **not** a DNS or domain check |
+| 10 | Domain name resolves | `nslookup ad.example.com <dc-ip>` | Resolves to the DC's IP | DNS is answering for the zone, when queried directly |
+| 11 | SRV record is discoverable | `nslookup -type=srv _ldap._tcp.dc._msdcs.ad.example.com <dc-ip>` | Returns the DC's hostname and port 389 | A client could, in principle, locate the DC by name |
+| 12 | DC locator succeeds | `nltest /dsgetdc:ad.example.com` | Returns the DC's name and address | Domain discovery works end to end for this client |
+| 13 | Domain join succeeds | System Properties → join the domain | `PartOfDomain = True` after restart | The client is a domain member |
+| 14 | Domain leave succeeds | System Properties → join a workgroup | Client reports the workgroup name, local sign-in works | The client cleanly left the domain |
+| 15 | Client DNS reset after leaving | Check the client's DNS settings post-leave | Set back to automatic (or your production DNS) | Easy to forget — a client that left the domain but still points at the DC for DNS is a loose end, not a failure of the join/leave itself |
 
-## A couple of notes on reading this
+## Reading this table
 
-A `b` row right after a `Fail` row means I fixed it and tested again — not that I went back and erased the original failure. Both stay.
+Row 9 (ping) and rows 10–12 (name resolution) are deliberately separate rows, not one combined check — that's the whole point of this guide's central lesson. A pass on row 9 tells you nothing about whether rows 10–12 will pass; treat them as independent checks, because they test independent things.
 
-**Not tested** and **Open** aren't the same as a pass, either. They just mean I never got to it, and nobody should assume it works just because it's in this repo.
-
-The biggest thing still untested here is row 17, the proposed directory script. Read [scripts/README.md](../scripts/README.md) before you touch it.
+This checklist covers one host, one domain controller, one client. It says nothing about replication, failover, backup recovery, or behaviour under real load — those need their own test plan, built against an environment with more than one domain controller to actually exercise. Don't read a clean run through this table as evidence of production readiness; it's evidence that the deployment steps in this guide work as described.

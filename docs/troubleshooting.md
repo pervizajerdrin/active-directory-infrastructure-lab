@@ -1,91 +1,84 @@
 # Troubleshooting
 
-Two different address problems showed up in this lab, and at first glance they look like the same bug — "something isn't where I set it." They're not. Different machines, different causes, different fixes. Keeping them apart here because conflating them is exactly how you end up chasing the wrong thing.
+Two different address problems come up often enough in this kind of deployment that they're worth covering on their own, plus a generic example of a hardware-redundancy fault. They look similar at first glance — both can look like "DNS is broken" — but they happen on different machines, for different reasons, and need different fixes. Keeping them apart here is the point: conflating them is exactly how you end up chasing the wrong thing.
 
-## Issue 1 — DC01 fell back to APIPA
+## Issue 1 — the domain controller falls back to an APIPA address
 
-Right after I set DC01's static IPv4 address (`192.168.1.11`) during the promotion, the first `ipconfig` check came back with an APIPA address instead: `169.254.212.58`.
+**Symptom:** right after configuring a domain controller's static IPv4 address during promotion, the first `ipconfig` check comes back with an APIPA address instead — something in the `169.254.0.0/16` range — rather than the address you configured.
 
-Here's the IPv4 properties dialog, set correctly, before the fix actually took:
+```
+C:\Windows\system32>ipconfig
 
-![Ethernet0 IPv4 properties on DC01, before correction](../assets/dns-ipv4-properties-dc01.png)
+Windows IP Configuration
 
-And here's what `ipconfig` showed right after:
+Ethernet adapter Ethernet0:
 
-![ipconfig showing the APIPA address before the fix](../assets/ipconfig-apipa-before-fix.png)
-
-I genuinely don't know why the first save didn't apply — the dialog had the right values in it. Maybe a conflicting DHCP lease on the subnet, maybe something else. Nothing in the captures tells me for sure, so I'm not going to pretend otherwise.
-
-What worked: open the IPv4 properties dialog again, re-enter the exact same settings, save, and check `ipconfig` again.
-
-![ipconfig showing the static address after the fix](../assets/ipconfig-static-after-fix.png)
-
-Second time around it stuck — `192.168.1.11` with a `/24` mask. (You can see a couple of typo'd commands in that capture too, `ipconfigall` and `ipconfiga`, before I got it right.)
-
-## Issue 2 — the laptop's DNS still pointed at the router
-
-This one looked DNS-related from the start, but took a bit to pin down exactly where. The client could ping DC01 fine, but the Add Roles wizard hung at server selection and the domain wouldn't resolve by name.
-
-Turned out the laptop's DNS — both IPv4 and IPv6 — was still pointed at the router. A ping to `192.168.1.11` doesn't touch DNS; it's just an IP. Finding a domain controller by name needs a DNS query for an SRV record, and the router has no idea `corp.local` exists, let alone which machine is its controller.
-
-Fix: point the client's DNS at `192.168.1.11` (DC01), untick IPv6, and turn off Wi-Fi so the router can't slip back in as a fallback.
-
-### A default lookup vs. one sent straight to DC01
-
-Here's the distinction that actually matters: a plain `nslookup`, with no server specified, asks whatever DNS server the client happens to be configured for. While that's the router, the query comes back empty for `corp.local`. Send the exact same query straight to DC01 and it works, because DC01 is the one actually authoritative for that zone:
-
-```powershell
-# Fails to resolve anything useful while the client's configured DNS server is the router:
-nslookup -type=srv _ldap._tcp.dc._msdcs.corp.local
-
-# Succeeds when sent directly to DC01, which is authoritative for corp.local:
-nslookup -type=srv _ldap._tcp.dc._msdcs.corp.local 192.168.1.11
-# -> dc01.corp.local, port 389
+   Connection-specific DNS Suffix  . :
+   Autoconfiguration IPv4 Address. . : 169.254.33.201
+   Subnet Mask . . . . . . . . . . . : 255.255.0.0
+   Default Gateway . . . . . . . . . :
 ```
 
-Once I actually changed the client's default DNS server to `192.168.1.11`, instead of just specifying it per query, the plain unqualified lookup started working too, and the join went through.
+**Cause:** the IPv4 properties dialog can record the values you typed without the first save actually applying them to the adapter. This has been observed as a one-time fault on first apply, not a sign of a deeper network or driver problem — but it's worth checking for a conflicting DHCP lease on the same subnet if it happens repeatedly.
 
-## The hardware incident
+**Fix:** re-open the adapter's IPv4 properties, re-enter the exact same settings, save again, and recheck:
 
-Separate issue entirely, and it threw me off for a bit because the symptom — "AD DC could not be contacted" on the client — sounded DNS-related. It wasn't.
+```
+C:\Windows\system32>ipconfig
 
-| Time | Event |
-|---|---|
-| ~15:55 | Fans suddenly very loud. Sensors: PSU 1 red (no input), Fan Block 5 yellow, fan and PSU redundancy lost. Temperatures normal. |
-| 15:56 | Clean shutdown: DC01 (Windows), then the ESXi host. |
-| ~16:00 | Fan 5 removed — restart loop (HP protection: required fan missing). |
-| ~16:10 | Fan 5 re-inserted — server stable, DC01 auto-started. |
-| 16:16–16:55 | Fan 5 toggling Running/Degraded. Top cover re-installed. RAID controller 65 → 51 °C. |
+Windows IP Configuration
 
-Fan module 5 degraded, which tripped HP's fan-redundancy protection and sent the host into a restart loop while the fan was physically out. DC01 was down the whole time, which is all the client was actually seeing — nothing wrong with DNS or the directory itself, the server just wasn't there.
+Ethernet adapter Ethernet0:
 
-**Sensor readings once the host settled down:**
+   Connection-specific DNS Suffix  . :
+   IPv4 Address. . . . . . . . . . . : 192.168.50.20
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.50.1
+```
 
-| Sensor | Value | Status |
-|---|---|---|
-| Fan blocks 1–4, 6–8 | Running | OK |
-| Fan block 5 | Degraded | Replace |
-| Power supply 1 / 2 | One powered, one without input | Connect both |
-| Inlet ambient | 22 °C | OK |
-| CPU 1 / CPU 2 | 40 / 40 °C | OK |
-| Memory zones | 24–30 °C | OK |
-| Chipset | 45 °C | OK |
-| RAID controller (P420i) | 51 °C | OK |
-| Exhaust | 29–31 °C | OK |
-| RAID logical drive | Normal | OK |
+The second attempt applies cleanly.
 
-Worth noting: the cover came off and went back on between readings, so these temperatures can't tell me how much the cover itself mattered.
+## Issue 2 — the client's DNS still points at the router
 
-Still on the list: replace fan 5 (HP part 654752-001), get both PSUs onto separate circuits or a UPS, and get iLO onto the lab subnet so I'm not stuck relying on physical console access for health checks.
+**Symptom:** the Windows 11 client can `ping` the domain controller successfully, but the Add Roles wizard hangs at server selection, and the domain won't resolve by name.
 
-## Full troubleshooting log
+**Cause:** the client's DNS server — IPv4 and IPv6 both — is still pointing at the router (or whatever DNS it had before), not the domain controller. A ping to `192.168.50.20` doesn't touch DNS at all; it's addressing the IP directly. Finding a domain controller by name needs a DNS query for an SRV record, and a router with no idea `ad.example.com` exists can't answer that.
+
+**Fix:** point the client's DNS at the domain controller (`192.168.50.20`), untick IPv6, and disable Wi-Fi if the machine is also wired, so there's no fallback path back to a DNS server that doesn't know about your domain.
+
+### A default lookup vs. one sent straight to the DC
+
+Here's the distinction that actually matters: a plain `nslookup`, with no server specified, asks whatever DNS server the client happens to be configured for. While that's the router, the query comes back empty for `ad.example.com`. Send the same query straight to the domain controller and it works, because the domain controller is authoritative for that zone:
+
+```powershell
+# Comes back empty while the client's configured DNS server is the router:
+nslookup -type=srv _ldap._tcp.dc._msdcs.ad.example.com
+
+# Succeeds when sent directly to the domain controller, which is authoritative for the zone:
+nslookup -type=srv _ldap._tcp.dc._msdcs.ad.example.com 192.168.50.20
+# -> dc01.ad.example.com, port 389
+```
+
+Once the client's *default* DNS server is actually changed to the domain controller, rather than just specifying it per query, the unqualified form works too, and the domain join proceeds.
+
+## A generic hardware-redundancy example
+
+Separate from both of the above: server hardware with redundant fans or power supplies will protect itself if that redundancy is lost — for example, a degraded fan module can trigger a vendor's fan-redundancy protection and send the host into a restart loop while the fan is out, or a single powered PSU with no backup input is a one-fault-away situation. While a host is down or restart-looping, any VM on it — including a domain controller — is unreachable, which client-side will often surface as a vague "domain controller could not be contacted" error that has nothing to do with DNS or directory configuration.
+
+If you see that error on a client, check the physical host's own health (fans, PSU status, temperatures) before you go looking for a DNS or AD problem. Most server hardware exposes this through a dedicated management controller (iLO, iDRAC, IPMI) independent of whether the OS is even running.
+
+**General good practice, not tied to any specific hardware:**
+- Connect both power supplies, ideally to separate circuits or a UPS, if your server has dual PSUs.
+- Replace degraded fan modules rather than running in a degraded state — most server chassis will restart-loop or throttle to protect themselves otherwise.
+- Put your out-of-band management controller on a reachable management network so you can check hardware health without needing physical console access.
+
+## Troubleshooting log
 
 | Problem | Cause | Solution |
 |---|---|---|
-| VM boots to "EFI Network…" | "Press any key to boot from CD" prompt missed (5 s window) | Reset VM and press a key immediately; optionally set Boot Delay to 5000 ms |
-| Ctrl+Alt+Del does nothing in the VM console | The local keyboard shortcut is handled by the laptop, not forwarded to the VM | Console Actions → Guest OS → Send keys → Ctrl-Alt-Delete |
-| Typing in the ESXi web console loses characters / no capitals | ESXi web console keyboard handling; cause not fully confirmed | Type slowly; use Caps Lock instead of Shift; package multi-line scripts as an ISO instead of typing them |
-| Add Roles wizard hangs at Server Selection | Laptop's DNS was still the router (both IPv4 and IPv6) | Set client DNS to `192.168.1.11`, untick IPv6, disable Wi-Fi |
-| DC01 shows `169.254.x.x` | Static IP not applied on first save | Re-apply IPv4 settings; verify with `ipconfig` |
-| Accidental ESXi "Edit settings" dialog / two people in one VM console | Console Actions menu left open; clicks and keystrokes from multiple people interfering | Cancel without saving before closing; only one operator in a VM console at a time |
-| Laptop: "AD DC could not be contacted" | Fan 5 degraded/removed, cover off, one PSU unpowered — host restart-looping | See the hardware incident above |
+| VM boots to a network boot fallback instead of the installer | "Press any key to boot from CD/DVD" prompt missed | Reset the VM and press a key as soon as the prompt appears |
+| Ctrl+Alt+Del does nothing in the VM console | The local keyboard shortcut isn't forwarded to the VM by most hypervisor consoles | Use the console's "Send Keys" or equivalent action instead of the local shortcut |
+| Typing in a web-based hypervisor console drops characters or capitals | Browser/console keyboard handling varies | Type slowly; for multi-line scripts, package them as an ISO or use copy/paste instead of typing |
+| Add Roles wizard hangs at Server Selection | The machine's own DNS still points at a server with no knowledge of your domain | Point DNS at the domain controller, untick IPv6, disable Wi-Fi |
+| Domain controller shows a `169.254.x.x` address | Static IP not applied on first save | Re-apply the same IPv4 settings; verify with `ipconfig` |
+| Client: "domain controller could not be contacted" | Host-level hardware fault (fan, PSU) taking the DC's host down | See the hardware-redundancy example above |

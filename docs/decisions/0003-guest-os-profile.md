@@ -6,7 +6,7 @@ Decided, and explicitly flagged as a label mismatch rather than a clean fit.
 
 ## Context
 
-The VM actually runs Windows Server 2025. ESXi 7.0 U3's guest OS compatibility list does not include a native "Windows Server 2025" profile, since ESXi 7.0 U3 predates that release.
+The VM actually runs Windows Server 2025. This lab's ESXi version predates that release, so its guest OS compatibility list does not include a native "Windows Server 2025" profile.
 
 ## Decision
 
@@ -14,7 +14,7 @@ Create DC01 using the "Microsoft Windows Server 2019 (64-bit)" guest OS profile 
 
 ## Alternatives considered
 
-- **A newer ESXi version with native 2025 guest support:** not evaluated — the lab was scoped to this specific ESXi build (see [0002](0002-esxi-hpe-custom-image.md)).
+- **A newer ESXi version with native 2025 guest support:** not evaluated — the lab was scoped to this specific ESXi build (see [0002](0002-esxi-hpe-custom-image.md)). If your hypervisor already has a native profile for your guest OS, use it instead of this workaround.
 - **A different legacy profile** (e.g. "Windows Server 2016"): not tested; 2019 was chosen because it exposed the combination of virtual devices (EFI firmware, LSI Logic SAS controller, E1000e network adapter) that the test treated as adequate for a 2025 guest.
 
 ## Consequences

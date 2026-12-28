@@ -6,7 +6,7 @@ Decided (for this lab). Not compared against the alternative.
 
 ## Context
 
-The available hardware was a single refurbished HPE ProLiant DL360p Gen8. The goal was to build and test an Active Directory domain controller and client join, with room to add more roles or a second server later without reinstalling the host OS each time.
+The available hardware was a single physical virtualisation host. The goal was to build and test an Active Directory domain controller and client join, with room to add more roles or a second server later without reinstalling the host OS each time.
 
 ## Decision
 
@@ -20,9 +20,9 @@ Install VMware ESXi 7.0 Update 3 as the host OS, and run Windows Server 2025 as 
 
 ## Consequences
 
-- ESXi presented virtual devices (EFI, LSI Logic SAS, E1000e) to the guest rather than the physical hardware directly. The installer warned about uncertain future ESXi support for this CPU generation (Sandy Bridge-EP, Xeon E5-2680).
+- ESXi presented virtual devices (EFI, LSI Logic SAS, a supported virtual NIC) to the guest rather than the physical hardware directly. On older server generations, the installer can warn about uncertain future hypervisor support for that CPU generation — worth checking against your own hardware's compatibility list before committing to it.
 - A second VM could be added later on the same host without a reinstall — this was exercised only as an "estimated headroom" calculation, not tested with a real second workload.
-- DC01 and the hypervisor share the same physical failure domain: when the host restarted during the fan incident, the DC went down with it (see [troubleshooting.md](../troubleshooting.md)).
+- DC01 and the hypervisor share the same physical failure domain: when the host went down during a hardware fault, the DC went down with it (see [troubleshooting.md](../troubleshooting.md)).
 
 ## What would change this decision
 
