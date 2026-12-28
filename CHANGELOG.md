@@ -7,7 +7,7 @@ This file distinguishes revisions to the source guide from releases of this repo
 | Date | Note |
 |---|---|
 | 2026-11-11 | Lab conducted; deployment notes, command log, hardware health record and monitoring log captured. |
-| 2026-12-27 | Case study and deployment guide produced from the lab records (PDF `CreationDate`/`ModDate`: 2026-12-27). Credits Claude for drafting assistance and OpenAI Codex for editing, figure preparation and anonymisation. |
+| 2026-12-27 | Case study and deployment guide produced from the lab records (PDF `CreationDate`/`ModDate`: 2026-12-27). |
 
 ## Repository releases
 
